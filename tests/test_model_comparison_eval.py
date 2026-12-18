@@ -35,6 +35,7 @@ def forbid_construction(monkeypatch):
         ("a", "missing"),
         ("a", "published"),
         ("a", "symlink"),
+        ("a", "hardlink"),
         (",", "fresh"),
         ("   ", "fresh"),
         ("a,a", "fresh"),
@@ -48,7 +49,16 @@ def test_invalid_output_or_models(
     before = published.read_bytes()
     fresh = tmp_path / "nested/results.json"
     argv = ["model_comparison_eval.py", "--models", models]
-    if destination == "symlink":
+    if destination == "hardlink":
+        # Keep both links on the same filesystem even with a separate temp mount.
+        monkeypatch.setattr(model_comparison_eval, "__file__", str(tmp_path / "scripts/eval.py"))
+        published = tmp_path / "docs/model_comparison_results.json"
+        published.parent.mkdir()
+        published.write_bytes(before)
+        link = tmp_path / "alias.json"
+        link.hardlink_to(published)
+        argv.extend(["--out", str(link)])
+    elif destination == "symlink":
         link = tmp_path / "alias.json"
         link.symlink_to(published)
         argv.extend(["--out", str(link)])

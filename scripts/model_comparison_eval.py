@@ -18,7 +18,6 @@ import ast
 import asyncio
 import json
 import math
-import os
 import pathlib
 import time
 
@@ -105,13 +104,16 @@ async def main() -> int:
         )
 
     published = pathlib.Path(__file__).resolve().parents[1] / "docs/model_comparison_results.json"
-    if pathlib.Path(args.out).expanduser().resolve() == published.resolve():
+    output = pathlib.Path(args.out).expanduser()
+    if output.resolve() == published.resolve() or (
+        output.exists() and published.exists() and output.samefile(published)
+    ):
         p.error(f"argument --out: refusing to overwrite published results {published}")
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     if not models or len(set(models)) != len(models):
         p.error("argument --models: provide at least one model and no repeated ids")
 
-    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     sandbox = get_sandbox(args.sandbox)
     results: dict = {"sandbox": args.sandbox, "max_retries": args.max_retries, "models": {}}
@@ -130,10 +132,10 @@ async def main() -> int:
             status = "PASS" if rec["ok"] else "FAIL"
             print(f"  {prompt['name']:<22} {status}  attempts={rec['n_attempts']}  wall={rec['wall_s']}s", flush=True)
         results["models"][model_id] = per_prompt
-        with open(args.out, "w") as fh:
+        with output.open("w") as fh:
             json.dump(results, fh, indent=2)
 
-    print(f"\nresults -> {args.out}")
+    print(f"\nresults -> {output}")
     return 0
 
 
