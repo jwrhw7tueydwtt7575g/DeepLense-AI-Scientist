@@ -16,7 +16,7 @@ import glob
 import os
 import random
 import sys
-from fractions import Fraction
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 
 
@@ -27,7 +27,7 @@ def main() -> None:
     p.add_argument("--src", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--classes", required=True, help="Comma-separated class names.")
-    p.add_argument("--val-frac", type=float, default=0.2)
+    p.add_argument("--val-frac", default="0.2")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--dry-run", action="store_true",
                    help="Preview split counts and output path status without creating files.")
@@ -35,9 +35,12 @@ def main() -> None:
 
     rng = random.Random(args.seed)
     out = Path(args.out)
-    if not 0 <= args.val_frac <= 1:
+    try:
+        val_frac = Decimal(args.val_frac)
+    except InvalidOperation:
+        p.error("--val-frac must be a decimal number")
+    if not val_frac.is_finite() or not 0 <= val_frac <= 1:
         p.error("--val-frac must be between 0 and 1")
-    val_frac = Fraction(str(args.val_frac))
     classes = [c.strip() for c in args.classes.split(",")]
     if len(set(classes)) != len(classes) or any(
         not c or Path(c).name != c for c in classes
@@ -64,7 +67,9 @@ def main() -> None:
         if not files:
             raise SystemExit(f"No files for class {cls!r} under {args.src}")
         rng.shuffle(files)
-        n_val = int(len(files) * val_frac)
+        # Keep long decimal products just below an integer from rounding up.
+        with localcontext(rounding=ROUND_FLOOR):
+            n_val = int(len(files) * val_frac)
         for split, chunk in (("val", files[:n_val]), ("train", files[n_val:])):
             for i, fp in enumerate(chunk):
                 stat = os.stat(fp)

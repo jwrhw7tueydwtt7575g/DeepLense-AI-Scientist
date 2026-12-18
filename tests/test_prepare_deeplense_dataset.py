@@ -369,7 +369,7 @@ def test_classes_with_spaces_after_commas(tmp_path):
 @pytest.mark.parametrize(
     ("count", "frac", "expected"),
     [(100, "0.29", 29), (100, "0.57", 57), (200, "0.58", 116),
-     (180, "0.35", 63), (9, "0.2", 1)],
+     (180, "0.35", 63), (9, "0.2", 1), (10, "0.29999999999999999", 2)],
 )
 def test_validation_count_floors_decimal_product(tmp_path, count, frac, expected):
     for i in range(count):
